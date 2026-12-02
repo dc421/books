@@ -395,8 +395,9 @@ function viewLists() {
     const v = visible();
     rows = ranked(v, key).slice(0, 50);
   }
-  const li = rows.map((b, i) => { const H = b.s.status === 'finished' ? null : hoursUI(b); return `<div class="li${S.open === b.id ? ' open' : ''}" data-expand="${b.id}">
-      <div class="n">${i + 1}</div>
+  const rsRank = new Map(ranked(visible(), 'rs').map((b, i) => [b.id, i + 1]));   // # column is always Reading Score rank
+  const li = rows.map(b => { const H = b.s.status === 'finished' ? null : hoursUI(b); return `<div class="li${S.open === b.id ? ' open' : ''}" data-expand="${b.id}">
+      <div class="n">${rsRank.get(b.id) || '–'}</div>
       <div class="t"><div>${isIJ(b) ? '<span class="ijm">IJ</span>' : ''}${isO51(b) ? '<span class="ijm o51">Original 51</span>' : ''}${esc(b.title)}</div>
         <div>${esc(b.author)} · ${b.s.status === 'finished' ? 'finished ' + starStr(b.s.mine) : b.s.pagesRead > 0 ? `p. ${edition(b).page}/${edition(b).bp} · ${Math.round(b.s.pagesRead / b.s.pages * 100)}%` : esc(b.status || '')}${haveOf(b) ? ' · ' + haveOf(b).toLowerCase() : ''}${H ? ' · ' + H.txt : ''}</div></div>
       <div class="v">${fmt(b.s[key])}</div>${H ? H.bar : ''}</div>

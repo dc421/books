@@ -153,7 +153,8 @@ function score(b, st, myRating) {
   const reread = Math.min(1, Math.max(0, n(st['Reread %']) ?? n(b.reread) ?? 0));
   const model = n(b.modelStars) ?? 3;
   const mine = myRating ?? n(b.myRating);
-  const fv = (n(b.fvFull) ?? 0) * (1 - reread);
+  const fvFull = n(b.fvFull) ?? 0;          // shown on the site (Drew 2026-12-02: unadjusted for Reread %)
+  const fv = fvFull * (1 - reread);         // reread-adjusted: used only in the Reading Score
   const base = mine !== null ? reread * mine + (1 - reread) * model : model;
   const sofar = status !== 'finished' ? n(st['Rating So Far']) : null;   // any unfinished book you've rated so far
   const p = pagesRead / pages;
@@ -162,7 +163,7 @@ function score(b, st, myRating) {
   const eq = Math.max(0.05, words / WORDS_PER_PAGE * (pagesRead > 0 ? Math.pow(1 - pagesRead / pages, 3) : 1));
   const diff = n(b.difficulty) ?? 1;
   const rs = fv / (diff * starMult(stars)) / Math.sqrt(eq) * Math.pow(exc + 3, 2) / 10;
-  return { exc, pages, pagesRead, fv, base, sofar, stars, diff, rs, status, mine, model, reread };
+  return { exc, pages, pagesRead, fv, fvFull, base, sofar, stars, diff, rs, status, mine, model, reread };
 }
 
 function hoursLeft(b) {
@@ -244,7 +245,8 @@ function haveOf(b) {
 }
 S.away = (() => { try { return localStorage.getItem('away') === '1'; } catch (e) { return false; } })();
 const visible = () => S.books.filter(b => b.s.status !== 'finished' && !(S.away && haveOf(b) === 'Physical'));
-const ranked = (arr, key) => arr.slice().sort((a, b) => b.s[key] - a.s[key] || b.s.rs - a.s.rs);   // ties -> Reading Score
+const SORT_KEY = { fv: 'fvFull' };   // Finish Value is shown and ranked unadjusted for Reread %
+const ranked = (arr, key) => { const k = SORT_KEY[key] || key; return arr.slice().sort((a, b) => b.s[k] - a.s[k] || b.s.rs - a.s.rs); };   // ties -> Reading Score
 
 let chain = Promise.resolve();
 function send(a) {
@@ -330,7 +332,7 @@ function statRow(b, hl = () => '') {
   return `<div class="stats">
       <div class="stat${hl('rs')}"><b>${fmtRS(s.rs)}</b><span>Score</span></div>
       <div class="stat${hl('stars')}"><b>${f2(s.stars)}</b><span>Stars</span></div>
-      <div class="stat${hl('fv')}"><b>${f1(s.fv)}</b><span>Finish val</span></div>
+      <div class="stat${hl('fv')}"><b>${f1(s.fvFull)}</b><span>Finish val</span></div>
       <div class="stat"><b>${f2(s.diff)}</b><span>Difficulty</span></div>
     </div>`;
 }
@@ -400,7 +402,7 @@ function viewLists() {
       <div class="n">${rsRank.get(b.id) || '–'}</div>
       <div class="t"><div>${isIJ(b) ? '<span class="ijm">IJ</span>' : ''}${isO51(b) ? '<span class="ijm o51">Original 51</span>' : ''}${esc(b.title)}</div>
         <div>${esc(b.author)} · ${b.s.status === 'finished' ? 'finished ' + starStr(b.s.mine) : b.s.pagesRead > 0 ? `p. ${edition(b).page}/${edition(b).bp} · ${Math.round(b.s.pagesRead / b.s.pages * 100)}%` : esc(b.status || '')}${haveOf(b) ? ' · ' + haveOf(b).toLowerCase() : ''}${H ? ' · ' + H.txt : ''}</div></div>
-      <div class="v">${fmt(b.s[key])}</div>${H ? H.bar : ''}</div>
+      <div class="v">${fmt(b.s[SORT_KEY[key] || key])}</div>${H ? H.bar : ''}</div>
     ${S.open === b.id ? `<div class="li-x"><div class="by">${byline(b)}</div><div class="chips">${ij(b)}</div>
       ${statRow(b)}${infoBlock(b)}${controls(b)}</div>` : ''}`; }).join('');
   return `<h1>Lists</h1>
@@ -530,7 +532,7 @@ document.addEventListener('input', e => {
     const box = e.target.closest('.rrbox'), id = box.dataset.id, b = S.byId[id], v = Number(e.target.value) / 100;
     const s = score(b, Object.assign({}, S.state[id] || {}, { 'Reread %': v }), S.ratings[id] ?? null);
     box.querySelector('.rrv').textContent = Math.round(v * 100) + '%';
-    box.querySelector('.rrp').textContent = `Finish value ${f1(s.fv)} · stars ${f2(s.stars)} · score ${fmtRS(s.rs)}`;
+    box.querySelector('.rrp').textContent = `Finish value ${f1(s.fvFull)} · stars ${f2(s.stars)} · score ${fmtRS(s.rs)}`;
   }
 });
 document.addEventListener('change', e => {   // slider released / page committed -> save

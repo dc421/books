@@ -248,13 +248,16 @@ const visible = () => S.books.filter(b => b.s.status !== 'finished' && !(S.away 
 const SORT_KEY = { fv: 'fvFull' };   // Finish Value is shown and ranked unadjusted for Reread %
 const ranked = (arr, key) => { const k = SORT_KEY[key] || key; return arr.slice().sort((a, b) => b.s[k] - a.s[k] || b.s.rs - a.s.rs); };   // ties -> Reading Score
 
-let chain = Promise.resolve();
+let chain = Promise.resolve(), inFlight = 0, reloadWanted = false;
+const pending = {};
 function send(a) {
   const b = S.byId[a.id];
   Object.assign(a, { title: b.title, author: b.author });
+  pending[a.id] = (pending[a.id] || 0) + 1; inFlight++;
   chain = chain.then(() => api('POST', a)
-    .then(row => { S.state[a.id] = row; rescore(); })
-    .catch(e => { toast('Not saved: ' + e.message + ' — reloading'); load(); }));
+    .then(row => { if (--pending[a.id] === 0) { S.state[a.id] = row; rescore(); } })
+    .catch(e => { pending[a.id]--; reloadWanted = true; toast('Not saved: ' + e.message + ' — reloading'); })
+    .finally(() => { if (--inFlight === 0 && reloadWanted) { reloadWanted = false; load(); } }));
   return chain;
 }
 function localState(id, patch) {

@@ -138,6 +138,7 @@ body.wide { max-width: 1600px; }
 <script>
 const WORDS_PER_PAGE = 320;
 const P0 = 0.1;   // weight of the model vs your rating-so-far: after 10% of the book they count equally
+const EXC_BASE = 1.6;   // each Excitement point multiplies the score by this (Drew 2026-12-28)
 
 function starMult(s) { return s >= 3 ? Math.pow(2, 3 - s) : Math.pow(2, (3 - s) / 2); }
 
@@ -162,7 +163,7 @@ function score(b, st, myRating) {
   const stars = cur !== null ? (p * cur + P0 * base) / (p + P0) : base;
   const eq = Math.max(0.05, words / WORDS_PER_PAGE * (pagesRead > 0 ? Math.pow(1 - pagesRead / pages, 3) : 1));
   const diff = n(b.difficulty) ?? 1;
-  const rs = fv / (diff * starMult(stars)) / Math.sqrt(eq) * Math.pow(exc + 3, 2) / 10;
+  const rs = fv / (diff * starMult(stars)) / Math.sqrt(eq) * Math.pow(EXC_BASE, exc);
   return { exc, pages, pagesRead, fv, fvFull, base, sofar, stars, diff, rs, status, mine, model, reread };
 }
 
